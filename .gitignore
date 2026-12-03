@@ -1,2 +1,4 @@
 .env
+.envrc
 node_modules
+local.settings.json

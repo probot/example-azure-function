@@ -1,20 +1,24 @@
-const { suite } = require("uvu");
-const assert = require("uvu/assert");
+import { createHmac } from "node:crypto";
+import { suite } from "uvu";
+import * as assert from "uvu/assert";
+import nock from "nock";
+import {
+  createAzureFunction,
+  Probot,
+  ProbotOctokit,
+} from "@probot/adapter-azure-functions";
 
-const nock = require("nock");
+import app from "./app.js";
+
 nock.disableNetConnect();
 
-const { Probot, ProbotOctokit } = require("probot");
-
-const app = require("./app");
-
-/** @type {import('probot').Probot */
-let probot;
 const test = suite("app");
-test.before.each(() => {
-  probot = new Probot({
+test("comments on a signed issues.opened webhook", async () => {
+  const secret = "test-webhook-secret";
+  const probot = new Probot({
     // simple authentication as alternative to appId/privateKey
     githubToken: "test",
+    secret,
     // disable logs
     logLevel: "warn",
     // disable request throttling and retries
@@ -23,12 +27,9 @@ test.before.each(() => {
       retry: { enabled: false },
     }),
   });
-  probot.load(app);
-});
+  const handler = createAzureFunction(app, { probot });
 
-test("recieves issues.opened event", async function () {
   const mock = nock("https://api.github.com")
-    // create new check run
     .post(
       "/repos/probot/example-azure-function/issues/1/comments",
       (requestBody) => {
@@ -39,23 +40,31 @@ test("recieves issues.opened event", async function () {
     )
     .reply(201, {});
 
-  await probot.receive({
-    name: "issues",
-    id: "1",
-    payload: {
-      action: "opened",
-      repository: {
-        owner: {
-          login: "probot",
-        },
-        name: "example-azure-function",
+  const payload = JSON.stringify({
+    action: "opened",
+    repository: {
+      owner: {
+        login: "probot",
       },
-      issue: {
-        number: 1,
-      },
+      name: "example-azure-function",
+    },
+    issue: {
+      number: 1,
     },
   });
+  const signature = createHmac("sha256", secret).update(payload).digest("hex");
+  const headers = new Headers({
+    "x-github-delivery": "1",
+    "x-github-event": "issues",
+    "x-hub-signature-256": `sha256=${signature}`,
+  });
 
+  const response = await handler(
+    { headers, text: async () => payload },
+    {}
+  );
+
+  assert.equal(response, { status: 200, jsonBody: { ok: true } });
   assert.equal(mock.activeMocks(), []);
 });
 
