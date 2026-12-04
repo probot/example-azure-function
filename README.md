@@ -78,7 +78,7 @@ az deployment group what-if \
   --result-format ResourceIdOnly --no-prompt true
 ```
 
-Deploy the infrastructure. The output includes the webhook URL; the application code is deployed separately by GitHub Actions.
+Deploy the infrastructure. The output includes the webhook URL; the application code must be deployed separately using the CLI or GitHub Actions below.
 
 ```sh
 az deployment group create \
@@ -99,6 +99,34 @@ You can run `unset WEBHOOK_SECRET` to clear it from the shell; this does not rem
 
 The template stores the credentials as Key Vault secrets and configures the app to use managed-identity references. Rerunning the template requires the current credentials and updates those secrets. Versionless references refresh within 24 hours; see [Key Vault reference rotation](https://learn.microsoft.com/azure/app-service/app-service-key-vault-references#understand-rotation) to refresh sooner. Role assignments can take time to propagate; if deployment or reference resolution initially fails, wait and retry.
 
+### Deploy the application from the command line
+
+Install [Azure Functions Core Tools](https://learn.microsoft.com/azure/azure-functions/functions-run-local) v4 and use Node.js 26. Sign in with `az login` and select the subscription containing the Function App. From the repository root, copy only the application files into a temporary directory, install production dependencies, and publish:
+
+```sh
+: "${FUNCTION_APP_NAME:?Set FUNCTION_APP_NAME before publishing}" &&
+PUBLISH_APP_NAME="$FUNCTION_APP_NAME" &&
+PUBLISH_DIR="$(mktemp -d)" &&
+cp app.js function.js host.json package.json package-lock.json "$PUBLISH_DIR/" &&
+(
+  cd "$PUBLISH_DIR" &&
+  npm ci --omit=dev &&
+  : "${PUBLISH_APP_NAME:?Function App name is empty}" &&
+  FUNCTIONS_WORKER_RUNTIME=node func azure functionapp publish "$PUBLISH_APP_NAME" --no-build
+)
+```
+
+The app name is captured before entering the temporary directory. This publishes the current local application files without uploading `.envrc`, `local.settings.json`, or the Git repository. The command does not publish local settings; the infrastructure deployment configures the app settings. The temporary directory can be removed after publishing.
+
+Check that Azure registered the function:
+
+```sh
+az functionapp function list --resource-group "$RESOURCE_GROUP" \
+  --name "$FUNCTION_APP_NAME" --query '[].name' --output table
+```
+
+The list should include `ProbotFunction`. If it is empty, check the publish output and the Function App's startup logs before testing the webhook.
+
 ### Deploy the application with GitHub Actions
 
 In the repository's **Settings > Secrets and variables > Actions**:
@@ -108,7 +136,9 @@ In the repository's **Settings > Secrets and variables > Actions**:
 
 Run the **Deploy** workflow, or push to `main`. For an existing publish-profile deployment, leave `AZURE_FUNCTION_USE_RBAC` unset and retain the `AZURE_FUNCTION_APP_PUBLISH_PROFILE` secret; the app name defaults to `probot-example`.
 
-Set the GitHub App's webhook URL to the template's `webhookUrl` output and its webhook secret to the same value supplied above. After the workflow succeeds, open an issue in an installed repository and verify that the app comments "Hello, World!".
+### Verify the webhook
+
+Set the GitHub App's webhook URL to the template's `webhookUrl` output and its webhook secret to the same value supplied above. After deploying the application, open an issue in an installed repository and verify that the app comments "Hello, World!".
 
 ## License
 
