@@ -3,25 +3,30 @@
   "version": "1.0.0",
   "private": true,
   "description": "Probot & Azure Functions example",
+  "type": "module",
+  "main": "function.js",
   "scripts": {
-    "start": "probot run ./app.js",
+    "start": "node start.js ./app.js",
     "test": "node test.js"
   },
   "author": "Gregor Martynus (https://twitter.com/gr2m)",
   "license": "ISC",
   "repository": "github:probot/example-azure-function",
   "dependencies": {
-    "@probot/adapter-azure-functions": "^1.0.23"
+    "@azure/functions": "^4.17.1",
+    "@probot/adapter-azure-functions": "^2.0.0"
   },
   "devDependencies": {
-    "@azure/functions": "^3.2.0",
-    "nock": "^13.2.8",
-    "smee-client": "^1.2.3",
+    "nock": "^15.0.6",
+    "smee-client": "^5.0.0",
     "uvu": "^0.5.6"
   },
   "release": {
     "branches": [
       "main"
     ]
+  },
+  "engines": {
+    "node": "26.x"
   }
 }
