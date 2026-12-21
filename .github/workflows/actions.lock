@@ -7,7 +7,7 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-node@v7.2.0'
         - 'azure/functions-action@v1.5.7'
-        - 'azure/login@v3.1.0'
+        - 'azure/login@v3.1.1'
     '.github/workflows/release.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-node@v7.2.0'
@@ -30,8 +30,8 @@ dependencies:
         commit: 'sha1-c5060b3b8bb1ebbcb531abd00c822ecbaa8ea656'
         owner_id: 6844498
         repo_id: 205409535
-    'azure/login@v3.1.0':
-        ref: 'v3.1.0'
-        commit: 'sha1-a641126d1b8aa4d1fa005f4f92df94a3a4c4c906'
+    'azure/login@v3.1.1':
+        ref: 'v3.1.1'
+        commit: 'sha1-dd104cccd42cbd608de2c6d3d0c5822097a29b4e'
         owner_id: 6844498
         repo_id: 210798615
